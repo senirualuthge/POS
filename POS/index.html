@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini POS — Retail Point of Sale</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-badge" aria-hidden="true">POS</span>
+            <div>
+                <h1>Mini POS</h1>
+                <p class="subtitle">Offline Retail Point-of-Sale System</p>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <span class="date-pill" id="lblToday"></span>
+            <button type="button" class="btn-outline-light" onclick="resetDemoData()" title="Restore default products and clear sales">
+                Reset Demo
+            </button>
+        </div>
+    </header>
+
+    <main class="layout">
+
+        <!-- Product Catalogue & Management -->
+        <section class="panel" aria-labelledby="productsHeading">
+            <div class="panel-head">
+                <div>
+                    <h2 id="productsHeading">Products</h2>
+                    <p class="hint">Click a product to add it to the sale, or search by name / SKU and press Enter.</p>
+                </div>
+            </div>
+
+            <!-- Add New Product Form -->
+            <form class="add-product" id="addProductForm" onsubmit="addProduct(); return false;">
+                <input type="text" id="txtNewProduct" placeholder="Product name *" aria-label="New product name" required>
+                <input type="text" id="txtNewCategory" list="categorySuggestions" placeholder="Category" aria-label="Category">
+                <datalist id="categorySuggestions">
+                    <option value="Bakery"></option>
+                    <option value="Dairy"></option>
+                    <option value="Groceries"></option>
+                    <option value="Beverages"></option>
+                    <option value="Snacks"></option>
+                </datalist>
+                <input type="number" id="txtNewPrice" min="0.01" step="0.01" placeholder="Price *" aria-label="Price" required>
+                <input type="number" id="txtNewStock" min="0" step="1" placeholder="Stock *" aria-label="Opening stock" required>
+                <label class="file-picker" title="Optional product photo">
+                    <input type="file" id="txtNewPhoto" accept="image/*" aria-label="Product photo" onchange="handleNewPhotoChange(event)">
+                    <span id="lblNewPhoto">Photo</span>
+                </label>
+                <button type="submit" class="btn-primary">Add Product</button>
+            </form>
+            <p class="message" id="lblProductMessage" role="status" aria-live="polite"></p>
+
+            <!-- Search  -->
+            <div class="catalog-toolbar">
+                <div class="search-wrap">
+                    <input type="search" id="txtSearchProduct" placeholder="Search products by name or SKU (Enter to quick-add)..."
+                           aria-label="Search products" oninput="renderProducts()" onkeydown="handleProductSearchKey(event)">
+                </div>
+                <div class="category-pills" id="categoryFilter" role="group" aria-label="Filter by category"></div>
+            </div>
+
+            <div class="product-grid" id="productGrid"></div>
+        </section>
+
+        <!--  Active Cart  -->
+        <aside class="panel cart" aria-labelledby="cartHeading">
+            <div class="cart-head">
+                <h2 id="cartHeading">Current Sale</h2>
+                <span class="badge badge-neutral" id="lblCartBadge">0 items</span>
+            </div>
+
+            <label for="txtCustomer">Customer name (optional)</label>
+            <input type="text" id="txtCustomer" placeholder="Walk-in customer">
+
+            <div class="table-scroll">
+                <table class="cart-table">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Qty</th>
+                            <th>Total</th>
+                            <th aria-label="Remove"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartBody"></tbody>
+                </table>
+            </div>
+
+            <div class="totals">
+                <div class="row">
+                    <span>Items</span>
+                    <span id="lblCount">0</span>
+                </div>
+                <div class="row">
+                    <span>Subtotal</span>
+                    <span id="lblSubtotal">Rs. 0.00</span>
+                </div>
+                <div class="row">
+                    <span id="lblDiscountLabel">Discount (0%)</span>
+                    <span id="lblDiscount">Rs. 0.00</span>
+                </div>
+                <div class="row total">
+                    <span>Grand Total</span>
+                    <span id="lblTotal">Rs. 0.00</span>
+                </div>
+            </div>
+
+            <div class="fields">
+                <div>
+                    <label for="txtDiscount">Discount %</label>
+                    <input type="number" id="txtDiscount" min="0" max="100" step="1" value="0" oninput="renderCart()">
+                </div>
+                <div>
+                    <label for="selPayment">Payment Method</label>
+                    <select id="selPayment" onchange="togglePaymentFields()">
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="cashPaymentBox">
+                <div class="cash-label-row">
+                    <label for="txtCash">Cash received</label>
+                    <div class="quick-cash" aria-label="Quick cash amounts">
+                        <button type="button" class="chip-btn" onclick="setExactCash()">Exact</button>
+                        <button type="button" class="chip-btn" onclick="addQuickCash(500)">+500</button>
+                        <button type="button" class="chip-btn" onclick="addQuickCash(1000)">+1000</button>
+                    </div>
+                </div>
+                <input type="number" id="txtCash" min="0" step="0.01" placeholder="0.00" oninput="renderCart()">
+                <div class="row change-row">
+                    <span>Change</span>
+                    <strong id="lblChange">Rs. 0.00</strong>
+                </div>
+            </div>
+
+            <p class="message" id="lblMessage" role="alert" aria-live="polite"></p>
+
+            <button type="button" id="btnCompleteSale" class="btn-primary btn-lg" onclick="completeSale()">Complete Sale</button>
+            <button type="button" class="btn-secondary clear" onclick="clearCart()">Clear Cart</button>
+        </aside>
+
+    </main>
+
+    <!--   Best Sellers -->
+    <section class="panel summary" aria-labelledby="summaryHeading">
+        <div class="summary-head">
+            <h2 id="summaryHeading">Today's Summary</h2>
+            <span class="summary-date" id="lblSummaryDate"></span>
+        </div>
+
+        <div class="summary-cards">
+            <div class="stat">
+                <span class="stat-label">Today's Revenue</span>
+                <strong id="statRevenue">Rs. 0.00</strong>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Completed Sales</span>
+                <strong id="statSales">0</strong>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Items Sold</span>
+                <strong id="statItems">0</strong>
+            </div>
+            <div class="stat stat-warn">
+                <span class="stat-label">Low / Out of Stock</span>
+                <strong id="statLowStock">0</strong>
+            </div>
+        </div>
+
+        <h3>Best Sellers (Today)</h3>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank &amp; Item</th>
+                        <th>Qty Sold</th>
+                        <th>Revenue</th>
+                    </tr>
+                </thead>
+                <tbody id="bestSellersBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!--  Export -->
+    <section class="panel history" aria-labelledby="historyHeading">
+        <div class="history-head">
+            <div>
+                <h2 id="historyHeading">Sales History</h2>
+                <p class="hint">Completed transactions keep a snapshot of item prices at the time of sale.</p>
+            </div>
+            <div class="history-actions">
+                <button type="button" class="btn-secondary small" onclick="exportSalesCsv()">Export CSV</button>
+                <button type="button" class="btn-danger small" onclick="clearHistory()">Clear History</button>
+            </div>
+        </div>
+
+        <div class="history-filters">
+            <input type="search" id="txtSalesSearch" placeholder="Search by receipt # or customer..."
+                   aria-label="Search sales history" oninput="renderSales()">
+            <select id="selSalesPayment" aria-label="Filter by payment method" onchange="renderSales()">
+                <option value="All">All Payments</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+            </select>
+        </div>
+
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Receipt No</th>
+                        <th>Date &amp; Time</th>
+                        <th>Customer</th>
+                        <th>Payment</th>
+                        <th>Items</th>
+                        <th>Total</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="salesBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Edit Product Modal -->
+    <div class="modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle" hidden>
+        <div class="modal-card">
+            <div class="modal-head">
+                <h2 id="editModalTitle">Edit Product</h2>
+                <button type="button" class="icon-close" aria-label="Close modal" onclick="closeEditModal()">&times;</button>
+            </div>
+            <form id="editProductForm" onsubmit="saveProductEdit(); return false;">
+                <input type="hidden" id="editProductId">
+                <label for="txtEditName">Product Name</label>
+                <input type="text" id="txtEditName" required>
+
+                <label for="txtEditCategory">Category</label>
+                <input type="text" id="txtEditCategory" list="categorySuggestions" required>
+
+                <div class="fields">
+                    <div>
+                        <label for="txtEditPrice">Price (Rs.)</label>
+                        <input type="number" id="txtEditPrice" min="0.01" step="0.01" required>
+                    </div>
+                    <div>
+                        <label for="txtEditStock">Stock Qty</label>
+                        <input type="number" id="txtEditStock" min="0" step="1" required>
+                    </div>
+                </div>
+
+                <div class="edit-photo-row">
+                    <div class="edit-photo-preview" id="editPhotoPreview"></div>
+                    <div class="edit-photo-controls">
+                        <label for="txtEditPhoto">Product Photo (optional)</label>
+                        <input type="file" id="txtEditPhoto" accept="image/*" onchange="handleEditPhotoChange(event)">
+                        <button type="button" class="btn-secondary small" onclick="clearEditPhoto()">Remove Photo</button>
+                    </div>
+                </div>
+
+                <p class="message" id="lblEditMessage" role="alert"></p>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeEditModal()">Cancel</button>
+                    <button type="submit" class="btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div class="modal" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptHeading" hidden>
+        <div class="receipt">
+            <div class="receipt-header">
+                <h2 id="receiptHeading">MINI POS</h2>
+                <p class="receipt-shop">Retail Point of Sale &bull; Colombo</p>
+            </div>
+            <p class="receipt-meta" id="receiptMeta"></p>
+            <div class="receipt-items" id="receiptItems"></div>
+            <div class="receipt-totals" id="receiptTotals"></div>
+            <p class="receipt-footer">Thank you for shopping with us!</p>
+
+            <div class="receipt-actions">
+                <button type="button" class="btn-primary" onclick="printReceipt()">Print Receipt</button>
+                <button type="button" class="btn-secondary" onclick="newSale()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
